@@ -66,6 +66,18 @@ export class RestAPIStack extends cdk.Stack {
             REGION: cdk.Aws.REGION,
           },
         });
+
+        const deleteMovieFn = new lambdanode.NodejsFunction(this, "DeleteMovieFn", {
+          architecture: lambda.Architecture.ARM_64,
+          runtime: lambda.Runtime.NODEJS_16_X,
+          entry: `${__dirname}/../lambdas/deleteMovie.ts`,
+          timeout: cdk.Duration.seconds(10),
+          memorySize: 128,
+          environment: {
+            TABLE_NAME: moviesTable.tableName,
+            REGION: cdk.Aws.REGION,
+          },
+        });
         
         new custom.AwsCustomResource(this, "moviesddbInitData", {
           onCreate: {
@@ -87,6 +99,7 @@ export class RestAPIStack extends cdk.Stack {
         moviesTable.grantReadData(getMovieByIdFn)
         moviesTable.grantReadData(getAllMoviesFn)
         moviesTable.grantReadWriteData(newMovieFn)
+        moviesTable.grantReadWriteData(deleteMovieFn);
         
         // REST API 
         const api = new apig.RestApi(this, "RestAPI", {
@@ -116,6 +129,10 @@ export class RestAPIStack extends cdk.Stack {
         movieEndpoint.addMethod(
             "GET",
             new apig.LambdaIntegration(getMovieByIdFn, { proxy: true })
+        );
+        movieEndpoint.addMethod(
+          "DELETE",
+          new apig.LambdaIntegration(deleteMovieFn, { proxy: true })
         );
       }
     }
