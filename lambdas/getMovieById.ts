@@ -1,7 +1,7 @@
 import { APIGatewayProxyHandlerV2 } from "aws-lambda";
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 
 const ddbDocClient = createDDbDocClient();
 
@@ -37,9 +37,19 @@ export const handler: APIGatewayProxyHandlerV2 = async (event, context) => {    
         body: JSON.stringify({ Message: "Invalid movie Id" }),
       };
     }
-    const body = {
-      data: commandOutput.Item,
-    };
+
+    let castData = null;
+    if (event.queryStringParameters?.cast === "true") {
+      const castCommand = new QueryCommand({
+        TableName: process.env.CAST_TABLE_NAME,
+        KeyConditionExpression: "movieId = :m",
+        ExpressionAttributeValues: {
+          ":m": movieId,
+        },
+      });
+      const castResult = await ddbDocClient.send(castCommand);
+      castData = castResult.Items || [];
+    }
 
     // Return Response
     return {
@@ -47,7 +57,10 @@ export const handler: APIGatewayProxyHandlerV2 = async (event, context) => {    
       headers: {
         "content-type": "application/json",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        data: commandOutput.Item,
+        cast: castData,
+      }),
     };
   } catch (error: any) {
     console.log(JSON.stringify(error));
